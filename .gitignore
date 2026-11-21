@@ -60,3 +60,5 @@ demo/evidence/ci-refresh-order/
 
 demo/evidence/ci-refresh-cross-process/
 demo/evidence/fixed-sha-trial/
+
+demo/evidence/accept-stale-green/

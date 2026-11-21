@@ -44,6 +44,23 @@ for (const group of groups) {
   if (!ok) hardFailure = true;
   results.push({ name: '6a-independent-b506', status: ok ? 'PASS' : 'FAIL', code: independent.status, output: `${independent.stdout || ''}${independent.stderr || ''}`.slice(-800) });
 }
+// 红灯回执失败后旧绿灯不得验收；故障解除新绿灯落库后正常验收。
+{
+  const run = spawnSync(process.execPath, ['scripts/accept-stale-ci-green-e2e.mjs'], { encoding: 'utf8', timeout: 300_000 });
+  let ok = run.status === 0;
+  if (!ok) hardFailure = true;
+  results.push({ name: '6v-accept-stale-green', status: ok ? 'PASS' : 'FAIL', code: run.status, output: `${run.stdout || ''}${run.stderr || ''}`.slice(-1200) });
+  if (ok) {
+    try {
+      const e = JSON.parse(fs.readFileSync('demo/evidence/accept-stale-green/run.json', 'utf8'));
+      const head = spawnSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
+      const r = e.results || {};
+      ok = e.candidateSha === head && r.baselineGreen?.acceptStatus === 200 && r.baselineGreen?.status === 'accepted' && r.missingReceipt?.refreshApplied === false && r.missingReceipt?.refreshReason === 'action-receipt-write-failed' && r.missingReceipt?.runSeq === 2 && r.missingReceipt?.evidenceSeq === 1 && r.missingReceipt?.acceptStatus === 400 && r.missingReceipt?.acceptCode === 'CI_REFRESH_STALE' && r.missingReceipt?.acceptedShaAbsent === true && r.missingReceipt?.acceptedEvents === 0 && r.missingRecovery?.runSeq === 3 && r.missingRecovery?.evidenceSeq === 3 && r.missingRecovery?.actionSeq === 3 && r.missingRecovery?.acceptStatus === 200 && r.temporaryWriteFailure?.refreshStatus !== 200 && r.temporaryWriteFailure?.runSeq === 2 && r.temporaryWriteFailure?.evidenceSeq === 1 && r.temporaryWriteFailure?.acceptStatus === 400 && r.temporaryWriteFailure?.acceptCode === 'CI_REFRESH_STALE' && r.temporaryWriteFailure?.acceptedShaAbsent === true && r.temporaryWriteFailure?.acceptedEvents === 0 && r.writeRecovery?.runSeq === 3 && r.writeRecovery?.evidenceSeq === 3 && r.writeRecovery?.actionSeq === 3 && r.writeRecovery?.acceptStatus === 200;
+    } catch { ok = false; }
+    if (!ok) hardFailure = true;
+    results.push({ name: '6v-accept-stale-green-evidence', status: ok ? 'PASS' : 'FAIL', evidence: 'demo/evidence/accept-stale-green/run.json' });
+  }
+}
 // 双进程 CI 刷新：原子取号；新失败先落库后迟到旧成功不覆盖 Run/CI action；新绿可验收。
 {
   const run = spawnSync(process.execPath, ['scripts/ci-refresh-cross-process-e2e.mjs'], { encoding: 'utf8', timeout: 300_000 });

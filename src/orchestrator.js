@@ -3233,6 +3233,13 @@ export class Orchestrator {
     if (verification === 'CI_PASSED' && liveRun.verification_status !== 'CI_PASSED') {
       throw new PolicyError('CI_EVIDENCE_CHANGED', `验收等待期间 CI 状态变为 ${liveRun.verification_status || 'unknown'}，拒绝验收`);
     }
+    if (verification === 'CI_PASSED') {
+      const evidenceSeq = Number(liveRun.result_json?.ciEvidence?.refreshSeq || 0);
+      const currentSeq = Number(liveRun.ci_refresh_seq || 0);
+      if (evidenceSeq !== currentSeq) {
+        throw new PolicyError('CI_REFRESH_STALE', `CI 绿灯证据刷新序号 ${evidenceSeq} 与当前序号 ${currentSeq} 不一致（刷新失败或尚未落库），请重新核验`);
+      }
+    }
     if (liveRun.result_json?.loopId) {
       const liveLoop = this.store.getLoop(liveRun.result_json.loopId);
       if (liveLoop && ['cancelled', 'blocked', 'failed'].includes(liveLoop.status)) {
@@ -3252,6 +3259,9 @@ export class Orchestrator {
       const nowRun = this.store.getRun(runId);
       if (verification === 'CI_PASSED' && nowRun?.verification_status !== 'CI_PASSED') {
         throw new PolicyError('CI_EVIDENCE_CHANGED', `验收提交时 CI 状态为 ${nowRun?.verification_status || 'unknown'}，拒绝验收`);
+      }
+      if (verification === 'CI_PASSED' && Number(nowRun?.result_json?.ciEvidence?.refreshSeq || 0) !== Number(nowRun?.ci_refresh_seq || 0)) {
+        throw new PolicyError('CI_REFRESH_STALE', `验收提交时 CI 证据刷新序号不一致，请重新核验`);
       }
       throw new PolicyError('RUN_STATE_CHANGED', `验收提交时 Run 状态/证据已变化（${nowRun?.status || 'missing'}），拒绝验收`);
     }

@@ -58,10 +58,11 @@ try {
   assert.ok(await waitHealth(port), fs.readFileSync(path.join(root, 'sup.log'), 'utf8'));
   // A) 验收成功后过期刷新返回，不得覆盖 accepted。
   const runA = 'run_refresh_accepted'; seedRun(runA); resetCalls();
-  const refreshA = api(port, 'POST', `/api/runs/${runA}/ci-refresh`);
-  await aStarted;
+  // 新规则：待验收 Run 的 CI 刷新一旦开始，旧证据序号未落库，验收必须先完成。
   const acceptA = await api(port, 'POST', `/api/runs/${runA}/accept`);
   assert.equal(acceptA.status, 200, JSON.stringify(acceptA));
+  const refreshA = api(port, 'POST', `/api/runs/${runA}/ci-refresh`);
+  await aStarted;
   const acceptedBefore = store.getRun(runA);
   const acceptedFields = { status: acceptedBefore.status, sha: acceptedBefore.result_json?.acceptedSha, at: acceptedBefore.result_json?.acceptedAt };
   releaseA(); const staleA = await refreshA;

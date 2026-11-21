@@ -851,7 +851,8 @@ export class Store {
          AND json_extract(result_json,'$.ciEvidence.sha')=?
          AND json_extract(result_json,'$.ciEvidence.requiredSha')=?
          AND COALESCE(json_array_length(json_extract(result_json,'$.ciEvidence.mismatched')),0)=0
-         AND COALESCE(json_array_length(json_extract(result_json,'$.ciEvidence.missingChecks')),0)=0`
+         AND COALESCE(json_array_length(json_extract(result_json,'$.ciEvidence.missingChecks')),0)=0
+         AND COALESCE(json_extract(result_json,'$.ciEvidence.refreshSeq'),0)=COALESCE(ci_refresh_seq,0)`
       : '';
     const loopClause = `AND (COALESCE(json_extract(result_json,'$.loopId'),'')='' OR EXISTS (SELECT 1 FROM loops WHERE loops.id=json_extract(runs.result_json,'$.loopId') AND loops.status NOT IN ('cancelled','blocked','failed')))`;
     const sql = `UPDATE runs SET status='accepted', stop_reason='', result_json=?, ended_at=?, updated_at=? WHERE id=? AND status='awaiting_acceptance' AND verified_sha=? ${ciClause} ${loopClause}`;
