@@ -78,6 +78,7 @@ jobs:
             demo/evidence/ci-refresh-order
             demo/evidence/ci-refresh-cross-process
             demo/evidence/accept-stale-green
+            demo/evidence/accept-overwrite-refresh
             demo/evidence/fixed-sha-trial
             demo/evidence/loop-crash-recovery
             demo/evidence/loop-quality-gate

@@ -3246,15 +3246,14 @@ export class Orchestrator {
         throw new PolicyError('LOOP_NOT_ACTIVE', `父 Loop 状态为 ${liveLoop.status}，拒绝验收`);
       }
     }
-    const acceptedJson = {
-      ...(liveRun.result_json || {}),
+    const acceptancePatch = {
       acceptedAt: nowIso(),
       acceptedSha: verifiedSha,
       acceptedVerification: verification,
       localOnlyAccepted: verification === 'LOCAL_VERIFIED',
       merged: false,
     };
-    const cas = this.store.acceptRunIfCurrent(runId, verifiedSha, acceptedJson, { requireCi: verification === 'CI_PASSED' });
+    const cas = this.store.acceptRunIfCurrent(runId, verifiedSha, acceptancePatch, { requireCi: verification === 'CI_PASSED' });
     if (!cas.ok) {
       const nowRun = this.store.getRun(runId);
       if (verification === 'CI_PASSED' && nowRun?.verification_status !== 'CI_PASSED') {

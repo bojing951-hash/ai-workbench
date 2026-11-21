@@ -844,7 +844,7 @@ export class Store {
     return this.applyCiRefreshWithActionIfCurrent(id, seq, sha, patch, evidence, '');
   }
 
-  acceptRunIfCurrent(id, sha, resultJson, { requireCi = true } = {}) {
+  acceptRunIfCurrent(id, sha, acceptancePatch, { requireCi = true } = {}) {
     const now = nowIso();
     const ciClause = requireCi
       ? `AND json_extract(result_json,'$.ciEvidence.status')='passed'
@@ -855,8 +855,9 @@ export class Store {
          AND COALESCE(json_extract(result_json,'$.ciEvidence.refreshSeq'),0)=COALESCE(ci_refresh_seq,0)`
       : '';
     const loopClause = `AND (COALESCE(json_extract(result_json,'$.loopId'),'')='' OR EXISTS (SELECT 1 FROM loops WHERE loops.id=json_extract(runs.result_json,'$.loopId') AND loops.status NOT IN ('cancelled','blocked','failed')))`;
-    const sql = `UPDATE runs SET status='accepted', stop_reason='', result_json=?, ended_at=?, updated_at=? WHERE id=? AND status='awaiting_acceptance' AND verified_sha=? ${ciClause} ${loopClause}`;
-    const args = [JSON.stringify(resultJson || {}), now, now, String(id), String(sha || '')];
+    // 只把新增验收字段 json_patch 到数据库当前 result_json，保留并发刷新写入的 ciEvidence。
+    const sql = `UPDATE runs SET status='accepted', stop_reason='', result_json=json_patch(result_json, ?), ended_at=?, updated_at=? WHERE id=? AND status='awaiting_acceptance' AND verified_sha=? ${ciClause} ${loopClause}`;
+    const args = [JSON.stringify(acceptancePatch || {}), now, now, String(id), String(sha || '')];
     if (requireCi) args.push(String(sha || ''), String(sha || ''));
     const r = this.db.prepare(sql).run(...args);
     return { ok: Number(r.changes || 0) > 0, run: this.getRun(id) };

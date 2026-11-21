@@ -44,6 +44,23 @@ for (const group of groups) {
   if (!ok) hardFailure = true;
   results.push({ name: '6a-independent-b506', status: ok ? 'PASS' : 'FAIL', code: independent.status, output: `${independent.stdout || ''}${independent.stderr || ''}`.slice(-800) });
 }
+// 双进程：验收暂停在最终写入前，B 写入新绿灯；验收不得把 evidence 改回旧序号。
+{
+  const run = spawnSync(process.execPath, ['scripts/accept-overwrite-refresh-e2e.mjs'], { encoding: 'utf8', timeout: 300_000 });
+  let ok = run.status === 0;
+  if (!ok) hardFailure = true;
+  results.push({ name: '6w-accept-overwrite-refresh', status: ok ? 'PASS' : 'FAIL', code: run.status, output: `${run.stdout || ''}${run.stderr || ''}`.slice(-1200) });
+  if (ok) {
+    try {
+      const e = JSON.parse(fs.readFileSync('demo/evidence/accept-overwrite-refresh/run.json', 'utf8'));
+      const head = spawnSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
+      const r = e.results || {};
+      ok = e.candidateSha === head && r.newGreenAccept?.acceptStatus === 200 && r.newGreenAccept?.runStatus === 'accepted' && r.newGreenAccept?.runSeq === 2 && r.newGreenAccept?.evidenceSeq === 2 && r.newGreenAccept?.actionSeq === 2 && r.newGreenAccept?.successEvents === 1 && r.newRedReject?.refreshStatus === 200 && r.newRedReject?.acceptStatus === 400 && r.newRedReject?.finalStatus === 'awaiting_acceptance' && r.newRedReject?.verification === 'CI_FAILED' && r.newRedReject?.acceptedShaAbsent === true && r.newRedReject?.acceptedAtAbsent === true && r.newRedReject?.successEvents === 0;
+    } catch { ok = false; }
+    if (!ok) hardFailure = true;
+    results.push({ name: '6w-accept-overwrite-refresh-evidence', status: ok ? 'PASS' : 'FAIL', evidence: 'demo/evidence/accept-overwrite-refresh/run.json' });
+  }
+}
 // 红灯回执失败后旧绿灯不得验收；故障解除新绿灯落库后正常验收。
 {
   const run = spawnSync(process.execPath, ['scripts/accept-stale-ci-green-e2e.mjs'], { encoding: 'utf8', timeout: 300_000 });
